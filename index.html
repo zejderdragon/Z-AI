@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>ZAI Local Chat</title>
+    <style>
+        body { font-family: sans-serif; background: #12121c; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        #chat-container { width: 90%; max-width: 500px; background: #1a1a26; border: 1px solid #333; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        #chat-box { height: 350px; overflow-y: auto; border: 1px solid #222; padding: 10px; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+        .msg { padding: 8px 12px; border-radius: 6px; font-size: 14px; max-width: 85%; }
+        .user { background: #00e5ff; color: #000; align-self: flex-end; font-weight: bold; }
+        .ai { background: #2a2a3d; color: #fff; align-self: flex-start; }
+        .system-status { font-size: 11px; color: #ffaa00; text-align: center; }
+        #input-group { display: flex; gap: 8px; }
+        input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #444; background: #222; color: #fff; outline: none; }
+        button { padding: 10px 16px; background: #ff0055; border: none; color: #fff; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        button:disabled { background: #555; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <h3>ZAI Chat (API'siz & Yerel)</h3>
+    <div id="status" class="system-status">Model indiriliyor... Lütfen bekleyin.</div>
+    <div id="chat-box">
+        <div class="msg ai">Selam! Ben ZAI. Zerry Platform'un yapay zekasym. Neler yapabiliriz?</div>
+    </div>
+    <div id="input-group">
+        <input type="text" id="user-input" placeholder="Bir eyler yaz..." disabled onkeydown="if(event.key==='Enter') sendMessage()">
+        <button id="send-btn" onclick="sendMessage()" disabled>Gönder</button>
+    </div>
+</div>
+
+<script type="module">
+    import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.14.0';
+
+    // CDN tarama hatalarn engellemek için yerel önbellek ayarlar
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    let generator = null;
+    const statusDiv = document.getElementById('status');
+    const input = document.getElementById('user-input');
+    const btn = document.getElementById('send-btn');
+
+    async function initAI() {
+        try {
+            // Çok daha küçük (sadece ~60MB) ve ultra hzl model
+            generator = await pipeline('text-generation', 'Xenova/SmolLM-135M-Instruct');
+            
+            statusDiv.innerText = "ZAI Hazr!";
+            statusDiv.style.color = "#00ff66";
+            input.disabled = false;
+            btn.disabled = false;
+        } catch (err) {
+            console.error(err);
+            statusDiv.innerText = "Hata: Modeli yüklemek için bir yerel sunucu (Live Server) kullanmalsn.";
+            statusDiv.style.color = "#ff0000";
+        }
+    }
+
+    initAI();
+
+    window.sendMessage = async function() {
+        const text = input.value.trim();
+        if (!text || !generator) return;
+
+        const box = document.getElementById('chat-box');
+        
+        const uMsg = document.createElement('div');
+        uMsg.className = 'msg user';
+        uMsg.innerText = text;
+        box.appendChild(uMsg);
+        input.value = '';
+        box.scrollTop = box.scrollHeight;
+
+        const aiMsg = document.createElement('div');
+        aiMsg.className = 'msg ai';
+        aiMsg.innerText = "ZAI yant yazyor...";
+        box.appendChild(aiMsg);
+        box.scrollTop = box.scrollHeight;
+
+        const messages = [
+            { role: "system", content: "Sen ZAI adnda bir yapay zekasn. Zerry Platform için çalyorsun." },
+            { role: "user", content: text }
+        ];
+
+        try {
+            const output = await generator(messages, {
+                max_new_tokens: 60,
+                temperature: 0.6,
+            });
+
+            let aiText = output[0].generated_text.at(-1).content;
+            aiMsg.innerText = aiText;
+        } catch (e) {
+            aiMsg.innerText = "Yant üretilirken bir hata olutu.";
+        }
+        
+        box.scrollTop = box.scrollHeight;
+    }
+</script>
+
+</body>
+</html>
